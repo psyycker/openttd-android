@@ -71,21 +71,28 @@ There are two branches:
 - `stable`: the Android port on top of the latest OpenTTD release (e.g. 15.3).
   Releases are made from here; they identify as that OpenTTD release, so they
   can join its multiplayer servers.
-- `main`: the Android port on top of OpenTTD's master (the development
-  version). It is built every night as the "nightly" pre-release, which
+- `main`: the Android port on top of OpenTTD's newest beta/RC, or, when the latest
+  OpenTTD release is newer than every beta/RC (the usual state between release
+  cycles), on top of that release, so the nightly then has the same code as
+  `stable`. It is built on every push as the "nightly" pre-release, which
   installs as a separate "OpenTTD Touch Nightly" app (set `openttd.nightly=true`
   for such a build locally).
 
-`.github/workflows/deploy.yml` builds the APKs on GitHub Actions. Pushing a tag
-starting with `v` on the `stable` branch publishes it as a GitHub release:
+The APKs are built by Woodpecker CI on the maintainer's home server, not on
+GitHub Actions (`.woodpecker/android.yaml`, which runs
+`.woodpecker/build-android.sh`; the older `.github/workflows/deploy.yml` does the
+same on GitHub and is switched off). A push to `main` builds and publishes the
+nightly. Pushing a tag starting with `v` on the `stable` branch builds and
+publishes it as a GitHub release:
 ```
 git tag v15.3.0
 git push origin v15.3.0
 ```
-The release key is taken from the repository secrets `ANDROID_KEYSTORE_BASE64`
-(the keystore, base64 encoded), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
-and `ANDROID_KEY_PASSWORD`. Keep the keystore safe: updates only install over
-an APK signed with the same key.
+The release key is kept in the CI's secrets (`android_keystore_base64`,
+`android_keystore_password`, `android_key_alias`, `android_key_password`). Keep
+the keystore safe: updates only install over an APK signed with the same key.
+The build refuses to publish a release signed with a different key than the
+previous release.
 
 ### Debugging
 

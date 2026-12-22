@@ -1,0 +1,48 @@
+# Builds the OpenTTD Touch APK on the maintainer's home server (Woodpecker CI, tailnet-only UI) and publishes it on GitHub.
+#   push to main             -> nightly build, replaces the `nightly` pre-release
+#   tag vX.Y.Z on stable     -> release build, publishes the GitHub release
+#   manual run (UI button)   -> test build only (pipeline variable KIND=nightly on main republishes the nightly)
+# Logic lives in the scripts next to this file: Woodpecker expands dollar-brace variables in this YAML before the shell sees them.
+#
+# Runs on the host agent (Woodpecker "local" backend, no container): the native arm64 Android NDK shim lives on the host. That agent is pinned to
+# this repo, and PR events are not listed below (also switched off in the repo's Woodpecker settings): a pull request must never run code on the server.
+when:
+  - event: tag
+    ref: refs/tags/v*
+  - event: push
+    branch: main
+  - event: manual
+
+labels:
+  backend: local
+
+# This checkout only brings the scripts (build-android.sh works in its own full clone), so a shallow one is enough. LFS is off: the repo does not
+# use it, and git-lfs is not installed on the build host.
+clone:
+  git:
+    image: woodpeckerci/plugin-git
+    settings:
+      depth: 1
+      lfs: false
+
+steps:
+  - name: build
+    image: bash
+    environment:
+      ANDROID_KEYSTORE_BASE64:
+        from_secret: android_keystore_base64
+      ANDROID_KEYSTORE_PASSWORD:
+        from_secret: android_keystore_password
+      ANDROID_KEY_ALIAS:
+        from_secret: android_key_alias
+      ANDROID_KEY_PASSWORD:
+        from_secret: android_key_password
+    commands:
+      - bash .woodpecker/build-android.sh
+
+  - name: notify
+    image: bash
+    when:
+      status: [success, failure]
+    commands:
+      - bash .woodpecker/notify.sh
